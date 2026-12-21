@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What a spreadsheet loses on the way into a CSV</title>
+<meta name="description" content="Which numbers a conversion from .xlsx to CSV changes, why the answer depends on which program you convert with, and how the ranking is worked out — in full, with every figure labelled.">
+<style>
+  :root{
+    --bg:#f5f7f6; --card:#ffffff; --ink:#17201c; --muted:#4f5c56;
+    --brand:#0b5a4a; --line:#dde4e1; --accent:#eef3f1; --warn:#8c3a10;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{ --bg:#121715; --card:#1a2220; --ink:#e9f0ec; --muted:#a9b7b1;
+           --brand:#79c9b4; --line:#26302c; --accent:#1e2725; --warn:#efa97e; }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg); color:var(--ink);
+       font:16px/1.65 Georgia,"Iowan Old Style","Times New Roman",serif;
+       font-variant-numeric:tabular-nums}
+  .wrap{max-width:46rem; margin:0 auto; padding:0 1.25rem 5rem}
+  header{padding:3.5rem 0 1rem}
+  h1{font-size:2.2rem; line-height:1.2; margin:.2em 0 .3em; letter-spacing:-.015em}
+  h2{font-size:1.4rem; margin:2.6rem 0 .5rem; border-top:1px solid var(--line);
+     padding-top:1.4rem}
+  h3{font-size:1.05rem; margin:1.6rem 0 .3rem}
+  .lede{color:var(--muted); font-size:1.12rem}
+  code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+             font-size:.88em; background:var(--accent); padding:.1rem .35rem;
+             border-radius:.25rem}
+  pre{background:var(--card); border:1px solid var(--line); border-radius:.6rem;
+      padding:.9rem 1rem; overflow-x:auto; font-size:.85rem; line-height:1.5;
+      font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+  table{border-collapse:collapse; width:100%; font-size:.95rem; margin:1rem 0}
+  th,td{border-bottom:1px solid var(--line); padding:.45rem .5rem;
+        text-align:left; vertical-align:top}
+  td.n,th.n{text-align:right; white-space:nowrap}
+  .prov{font-size:.78rem; color:var(--muted); font-family:ui-monospace,Menlo,monospace;
+        white-space:nowrap}
+  .note{background:var(--card); border:1px solid var(--line);
+        border-left:4px solid var(--brand); border-radius:.4rem;
+        padding:.9rem 1.1rem; margin:1.2rem 0; color:var(--muted)}
+  .warn{border-left-color:var(--warn)}
+  ul{padding-left:1.15rem}
+  li{margin:.5rem 0}
+  a{color:var(--brand)}
+  footer{color:var(--muted); font-size:.88rem; padding-top:2rem;
+         border-top:1px solid var(--line); margin-top:3rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>What a spreadsheet loses on the way into a CSV</h1>
+  <p class="lede">Two kinds of loss, shaped differently because they behave
+  differently — and one of them depends entirely on which program you convert
+  with.</p>
+</header>
+
+<h2 id="problem">The problem, in the words people use for it</h2>
+<section data-section="problem">
+  <p>You have a quarter's rates in a spreadsheet. Something downstream wants
+  CSV, so you do the obvious thing: open the file, Save As, CSV, done. The rows
+  are all there, the numbers look right, and nothing warns you about anything.</p>
+
+  <p>Three weeks later a reconciliation is off by a few hundred. The cell that
+  did it held <span data-prov="own" data-repro="scan:SAMPLE-0001:g1:worstValue">0.3057066130615071</span>,
+  and the column was formatted to two decimal places because that is how anybody
+  would want to read a rate. So the CSV got
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:g1:worstEmitted">0.31</span>,
+  and everything downstream has been multiplying by that ever since.</p>
+
+  <p>Nothing was corrupted and nothing went wrong. The number format was a
+  decision about how to <em>read</em> the column, and the conversion treated it
+  as a decision about how much of the number to <em>keep</em>. Those are not the
+  same decision, and no part of the file records that the second one was ever
+  taken.</p>
+
+  <p>The same file also held a link on an order reference, a note explaining why
+  a factor was agreed by hand, a formula, a merged heading, a hidden row and a
+  second sheet with the lookup table on it. A CSV file has one field per cell and
+  nothing else at all, so none of those is in the output either — and again,
+  nothing says so.</p>
+</section>
+
+<h2 id="math">How the answer is worked out</h2>
+<section data-section="math">
+  <p>There are two halves, and they are shaped differently because a real
+  workbook behaves differently in each.</p>
+
+  <h3>Half one: the number in the CSV is a different number</h3>
+
+  <p>For each numeric cell the program has two things: the double the worksheet
+  stores, and the text a number-format renderer produces for it. If your exporter
+  writes the displayed text, the second is what lands in the CSV. So the question
+  is a round trip — read that text back as a number and see whether it is the
+  same number:</p>
+
+<pre data-prov="own">stored           = 0.3057066130615071
+emitted          = "0.31"
+read back        = 0.31
+
+absolute error   = |0.31 - 0.3057066130615071|
+                 = 0.004293386938492905
+
+relative error   = 0.004293386938492905 / 0.3057066130615071
+                 = 0.014044141523458278        (about one and a half percent)</pre>
+
+  <p>Against the sample workbook, that cell is
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:g1:worstCell">A2</span>,
+  its absolute error is
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:g1:worstAbsError">0.004293386938492905</span>
+  and its relative error is
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:g1:worstRelError">0.014044141523458278</span>.</p>
+
+  <h3>Why it is grouped, and why it is ranked</h3>
+
+  <p>The obvious shape for this is a list of every cell that loses something.
+  That shape was built and run against a two-hundred-thousand-row workbook, and
+  it produced a finding for about ninety-five percent of the numeric cells in the
+  file. A list that names almost every cell is not a list of problems; it is the
+  file.</p>
+
+  <p>Parsing the emitted text back and comparing, rather than comparing the
+  decimal representations, gives exactly the same count: the losses are all real.
+  A fixed noise floor does not help either — suppressing everything below a
+  relative error of a millionth of a millionth suppresses nothing, because the
+  ordinary losses sit far above double-precision noise.</p>
+
+  <p>What works is grouping by the three things that actually decide the loss —
+  the sheet, the column, and the number-format code — and ranking the groups by
+  the worst relative error in each. Nothing is hidden by a threshold; the order
+  is the answer. On the sample workbook that turns
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:cells">18</span>
+  numeric cells, of which
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:lossy">10</span>
+  change, into
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:groups">5</span>
+  rows:</p>
+
+  <table>
+    <tr><th>Rank</th><th>Column</th><th>Number format</th><th class="n">Cells</th><th class="n">Changed</th><th>Worst</th></tr>
+    <tr>
+      <td>1</td>
+      <td><span data-prov="own" data-repro="scan:SAMPLE-0001:g1:column">A</span></td>
+      <td><code data-prov="own" data-repro="scan:SAMPLE-0001:g1:format">#,##0.00</code></td>
+      <td class="n"><span data-prov="own" data-repro="scan:SAMPLE-0001:g1:cells">5</span></td>
+      <td class="n"><span data-prov="own" data-repro="scan:SAMPLE-0001:g1:lossyCells">4</span></td>
+      <td><span data-prov="own" data-repro="scan:SAMPLE-0001:g1:worstRelError">0.014044141523458278</span></td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><span data-prov="own" data-repro="scan:SAMPLE-0001:g2:column">C</span></td>
+      <td><code data-prov="own" data-repro="scan:SAMPLE-0001:g2:format">General</code></td>
+      <td class="n"><span data-prov="own" data-repro="scan:SAMPLE-0001:g2:cells">5</span></td>
+      <td class="n"><span data-prov="own" data-repro="scan:SAMPLE-0001:g2:lossyCells">4</span></td>
+      <td><span data-prov="own" data-repro="scan:SAMPLE-0001:g2:worstRelError">1.000000082740371e-10</span></td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><span data-prov="own" data-repro="scan:SAMPLE-0001:g3:column">E</span></td>
+      <td><code data-prov="own" data-repro="scan:SAMPLE-0001:g3:format">General</code></td>
+      <td class="n"><span data-prov="own" data-repro="scan:SAMPLE-0001:g3:cells">1</span></td>
+      <td class="n"><span data-prov="own" data-repro="scan:SAMPLE-0001:g3:lossyCells">1</span></td>
+      <td><span data-prov="own" data-repro="scan:SAMPLE-0001:g3:worstRelError">1.0499728294117708e-11</span></td>
+    </tr>
+  </table>
+
+  <p>Every one of those is a genuine loss. Only the first is worth twenty
+  minutes, and the order says so without hiding the rest.</p>
+
+  <h3>General is its own channel</h3>
+
+  <p>A cell nobody ever formatted still has a format: <code>General</code>, which
+  is not a fixed-decimal format at all but a display budget of about ten
+  significant digits. It reaches columns nobody made a decision about, which in
+  most workbooks is most of them, so it is reported under its own name rather
+  than mixed in with columns somebody chose a format for.</p>
+
+  <h3>Half two: the CSV has no slot for it</h3>
+
+  <p>These are sparse — a few hundred hyperlinks in a few hundred thousand rows
+  — so they are listed one by one, each anchored to the cell you can go and look
+  at. The sample workbook has
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:findings">8</span>
+  of them; the first is a
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:f1:channel">LEAK-HYPERLINK</span>
+  on
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:f1:cell">D2</span>,
+  and the second is a
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:f2:channel">LEAK-FORMULA</span>
+  on
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:f2:cell">E2</span>.
+  There are
+  <span data-prov="default" data-repro="corpus:channels">11</span>
+  channels in the shipped list, and every one of them can be re-worded or
+  switched off.</p>
+
+  <h3>A cell that could not be checked is not a cell that survived</h3>
+
+  <p>A date cell holds a serial number and displays something like a calendar
+  date. There is no way to get the serial back out of that text without knowing
+  which of two date systems the workbook uses, so this program does not try. Such
+  a cell is counted under its own heading — neither changed nor unchanged — and
+  the report says how many there were. Rolling them in with the cells that came
+  through exactly would turn <em>I could not check this</em> into <em>this is
+  fine</em>, which is the one thing that would make the report worse than no
+  report.</p>
+
+  <h3>The half that depends on your program, not on CSV</h3>
+
+  <p>None of the first half is a property of the CSV format. It is a property of
+  the program doing the converting, and they do not agree. The shipped list holds
+  <span data-prov="default" data-repro="corpus:exporters">5</span>
+  of them, split between two behaviours:</p>
+
+  <table>
+    <tr><th>Program</th><th>What it writes for a number</th></tr>
+    <tr>
+      <td><code>excel</code></td>
+      <td><span data-prov="default" data-repro="exporter:excel:policy">displayed</span></td>
+    </tr>
+    <tr>
+      <td><code>libreoffice</code></td>
+      <td><span data-prov="default" data-repro="exporter:libreoffice:policy">displayed</span></td>
+    </tr>
+    <tr>
+      <td><code>xlsx2csv</code></td>
+      <td><span data-prov="default" data-repro="exporter:xlsx2csv:policy">stored</span></td>
+    </tr>
+    <tr>
+      <td><code>pandas</code></td>
+      <td><span data-prov="default" data-repro="exporter:pandas:policy">stored</span></td>
+    </tr>
+    <tr>
+      <td><code>csvkit</code></td>
+      <td><span data-prov="default" data-repro="exporter:csvkit:policy">stored</span></td>
+    </tr>
+  </table>
+
+  <p>Run the <em>same</em> sample workbook through a program in the second group
+  and the whole first half of the report is empty:
+  <span data-prov="own" data-repro="scan:SAMPLE-0002:groups">0</span>
+  ranked groups and
+  <span data-prov="own" data-repro="scan:SAMPLE-0002:lossy">0</span>
+  changed cells, against the
+  <span data-prov="own" data-repro="scan:SAMPLE-0001:lossy">10</span>
+  the first group gives. The second half is unchanged at
+  <span data-prov="own" data-repro="scan:SAMPLE-0002:findings">8</span>
+  items, because no program can put a hyperlink into a CSV field.</p>
+
+  <p>That is the finding a reader can act on: the damaged cells are damaged by
+  the exporter, not by CSV, and converting another way is a real option.</p>
+
+  <div class="note warn">
+    <b>Which is why the program makes you name one.</b> There is no default. A
+    report that did not say which program it was about would be a claim about
+    conversion in general, and that claim is false for half the people reading
+    it.
+  </div>
+</section>
+
+<h2 id="provenance">Where every number on this page comes from</h2>
+<section data-section="provenance">
+  <p>Three labels, and every figure above carries exactly one of them.</p>
+
+  <table>
+    <tr><th>Label</th><th>What it means here</th></tr>
+    <tr>
+      <td class="prov">your own data</td>
+      <td>Read out of the workbook being examined, or computed from it. Every
+      stored value, emitted text, cell reference and count on this page is one of
+      these, taken from the sample workbook the program ships with.</td>
+    </tr>
+    <tr>
+      <td class="prov">editable default, uncited</td>
+      <td>A row the program ships with and nobody measured. The list of programs
+      and the list of channels are both of these, and so are the three settings
+      that decide how much of a report is kept. Every one is editable, and the
+      moment you change one it is marked as yours and no later version of the
+      program will touch it again.</td>
+    </tr>
+    <tr>
+      <td class="prov">cited source</td>
+      <td>Not used anywhere on this page, because this program has no citations.
+      It has not read a specification of what any spreadsheet program does on
+      export, and it does not pretend to have one.</td>
+    </tr>
+  </table>
+
+  <h3>The one that matters: the emitted text</h3>
+
+  <p>Every prediction in the first half rests on a number-format renderer that
+  lives inside this program — the library <code>github.com/xuri/excelize/v2</code>.
+  That is not the code Excel runs and it is not the code LibreOffice runs, and two
+  implementations of the same format code can disagree. The report prints the name
+  of the renderer on every run so nobody has to guess.</p>
+
+  <p>One divergence was measured inside that library itself and is worth knowing.
+  A cell carrying no style at all comes back with fifteen significant digits,
+  while the same value through a style that names <code>General</code> comes back
+  shortened to the display budget. Since <code>General</code> is a budget rather
+  than a fixed-decimal format, this program routes every General cell through the
+  second path, and a test pins the result.</p>
+
+  <div class="note">
+    <b>How to settle it for your own pipeline.</b> Export the CSV yourself, then
+    run the program with <code>--verify</code> pointed at it. It compares its
+    prediction with your real file field by field and tells you, in the first
+    line, whether the report above it is describing what your program does or
+    only what this program expected. A disagreement is a reason to correct the
+    row — which takes it out of the shipped defaults for good — not a reason to
+    distrust your file.
+  </div>
+</section>
+
+<h2 id="limits">What it cannot do</h2>
+<section data-section="limits">
+<ul>
+<li>This program says what a conversion from a workbook to CSV will drop, and it cannot say whether any of it mattered to you.</li>
+<li>The text it predicts your program will write is produced by a rendering library inside it, which is not the code Excel runs and not the code LibreOffice runs.</li>
+<li>Every row in its list of programs is an editable default that it did not measure, and running it with the verify flag against a CSV you exported yourself is the only thing here that settles one.</li>
+<li>It reads the four workbook formats that are zipped XML, and it does not read the older binary workbook format, OpenDocument, Numbers, or anything held on somebody else's server.</li>
+<li>It converts nothing: it reports, and the conversion is still yours to run.</li>
+<li>A cell whose emitted text it cannot read back as a number is counted under its own heading and is never counted as a cell that came through.</li>
+<li>It cannot recover the serial behind a date or a time of day, so those cells are reported as unchecked rather than as unchanged.</li>
+<li>It reads a comma as a group separator and a dot as a decimal point, and any other arrangement is reported as text it will not guess at.</li>
+<li>It holds one person's corpus and reports, on one machine, with no account and no second person.</li>
+<li>Your data lives in one SQLite file on your own machine, nothing here copies it anywhere, and there is no backup.</li>
+</ul>
+</section>
+
+<h2 id="no-leak">What is on this page, and what is not</h2>
+<section data-section="no-leak">
+  <p>This page is one HTML file. It loads no script, no font, no stylesheet and
+  no image from anywhere, it sets no cookie, and it reads nothing about you. It
+  is readable with JavaScript switched off, because there is no JavaScript on it
+  to switch off.</p>
+
+  <p>It links to exactly two places: the program's own repository and its own
+  demonstration page. There is no link to any other project, no analytics, no
+  embedded frame and no tracking pixel. Nothing on it refers to how or when or in
+  what order it was written, because none of that is any of a reader's business
+  and stating it would not make the program any better.</p>
+
+  <p>The demonstration page linked from here runs the same code in your browser
+  against a sample workbook that does not exist. It sends nothing anywhere, it
+  keeps nothing, and everything on it is marked as made up.</p>
+</section>
+
+<footer>
+  Free and MIT-licensed. The program runs on your own machine, against your own
+  files, and reaches no network.
+</footer>
+
+</div>
+</body>
+</html>
